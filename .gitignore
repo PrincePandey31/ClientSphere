@@ -19,3 +19,5 @@ playwright-report/
 test-results/
 
 apps/backend/src/generated/prisma/
+
+apps/backend/prisma/schema.phase02.backup
