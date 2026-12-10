@@ -1,0 +1,151 @@
+name: clientsphere-stack
+x-api-env: &api-env
+  NODE_ENV: production
+  PORT: '5010'
+  FRONTEND_URL: ${PUBLIC_ORIGIN:-http://localhost:8091}
+  INTELLIGENCE_URL: http://intelligence:8010
+  DATABASE_URL: postgresql://clientsphere:${STACK_DB_PASSWORD:?Generate deploy/.env}@postgres:5432/clientsphere_stack
+  REDIS_URL: redis://:${STACK_REDIS_PASSWORD:?Generate deploy/.env}@redis:6379
+  JWT_SECRET: ${JWT_SECRET:?Generate deploy/.env}
+  LEAD_PROCESSOR_TOKEN: ${LEAD_PROCESSOR_TOKEN:?Generate deploy/.env}
+  CRM_WEBHOOK_SECRET: ${CRM_WEBHOOK_SECRET:?Generate deploy/.env}
+  AI_ENABLED: ${AI_ENABLED:-true}
+  AI_PROVIDER: ${AI_PROVIDER:-mock}
+  TRUST_GATEWAY: 'true'
+  LOG_LEVEL: info
+x-api-build: &api-build
+  context: ..
+  dockerfile: deploy/Node.Dockerfile
+  target: api-runtime
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: clientsphere
+      POSTGRES_DB: clientsphere_stack
+      POSTGRES_PASSWORD: ${STACK_DB_PASSWORD:?Generate deploy/.env}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    networks: [data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U clientsphere -d clientsphere_stack']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    mem_limit: 768m
+  redis:
+    image: redis:7-alpine
+    environment:
+      REDIS_PASSWORD: ${STACK_REDIS_PASSWORD:?Generate deploy/.env}
+    command: [sh, -c, 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
+    volumes: [redis_data:/data]
+    networks: [data]
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -qx PONG']
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    restart: unless-stopped
+    mem_limit: 256m
+  intelligence:
+    image: ${IMAGE_PREFIX:-clientsphere}/intelligence:${IMAGE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: deploy/Python.Dockerfile
+    environment:
+      LEAD_PROCESSOR_TOKEN: ${LEAD_PROCESSOR_TOKEN:?Generate deploy/.env}
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      AI_BASE_URL: ${AI_BASE_URL:-http://host.docker.internal:11434/v1}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+    networks: [services]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 512m
+  migrate:
+    image: ${IMAGE_PREFIX:-clientsphere}/migration:${IMAGE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: deploy/Node.Dockerfile
+      target: migration
+    environment: *api-env
+    networks: [data, services]
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: 'no'
+  api:
+    image: ${IMAGE_PREFIX:-clientsphere}/api:${IMAGE_TAG:-local}
+    build: *api-build
+    environment: *api-env
+    networks: [data, services, edge]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      intelligence: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:5010/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 768m
+  worker:
+    image: ${IMAGE_PREFIX:-clientsphere}/api:${IMAGE_TAG:-local}
+    command: [node, dist/modules/automation/worker.js]
+    environment: *api-env
+    networks: [data]
+    depends_on:
+      redis: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+      api: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, node, -e, "const fs=require('node:fs');try{if(Date.now()-fs.statSync('/tmp/clientsphere-worker.heartbeat').mtimeMs>30000)process.exit(1)}catch{process.exit(1)}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 384m
+  frontend:
+    init: true
+    image: ${IMAGE_PREFIX:-clientsphere}/frontend:${IMAGE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: deploy/Node.Dockerfile
+      target: web-runtime
+    networks: [edge]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3010/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 512m
+  gateway:
+    image: ${IMAGE_PREFIX:-clientsphere}/gateway:${IMAGE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: deploy/Gateway.Dockerfile
+    ports: ['127.0.0.1:${GATEWAY_PORT:-8091}:8080']
+    networks: [edge]
+    depends_on:
+      api: {condition: service_healthy}
+      frontend: {condition: service_healthy}
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q -O /dev/null http://127.0.0.1:8080/ready && wget -q -O /dev/null http://127.0.0.1:8080/']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 128m
+networks:
+  edge:
+  services:
+  data: {internal: true}
+volumes:
+  postgres_data:
+  redis_data:

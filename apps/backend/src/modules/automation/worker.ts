@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 import { Queue, Worker } from 'bullmq';
 import { env } from '../../config/env.js';
 import { prisma } from '../../config/database.js';
@@ -20,7 +21,7 @@ async function tick(){
   const pending=await prisma.automationExecution.findMany({where:{status:'PENDING',availableAt:{lte:new Date()}},orderBy:[{availableAt:'asc'},{id:'asc'}],take:100,select:{id:true}});
   for(const r of pending)await queue.add('execute',{id:r.id},{jobId:r.id,removeOnComplete:true,removeOnFail:true});
 }
-async function loop(){while(!stopped){try{await tick();}catch{console.error('Automation dispatch unavailable; retrying');}if(!stopped)await new Promise(resolve=>setTimeout(resolve,2000));}}
+async function loop(){while(!stopped){try{await tick();if(process.env.NODE_ENV === "production") await writeFile("/tmp/clientsphere-worker.heartbeat",new Date().toISOString());}catch{console.error('Automation dispatch unavailable; retrying');}if(!stopped)await new Promise(resolve=>setTimeout(resolve,2000));}}
 console.log('ClientSphere automation worker started');
 const running=loop();
 async function shutdown(){if(stopped)return;stopped=true;const timer=setTimeout(()=>process.exit(1),15000);timer.unref();await running;await worker.close();await queue.close();await prisma.$disconnect();clearTimeout(timer);}

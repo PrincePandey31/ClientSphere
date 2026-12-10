@@ -16,6 +16,7 @@ export function createApp(readiness = getReadiness) {
   const app = express();
 
   app.disable("x-powered-by");
+  if (process.env.TRUST_GATEWAY === "true") app.set("trust proxy", 1);
 
   app.use(helmet());
 

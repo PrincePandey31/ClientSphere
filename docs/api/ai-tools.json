@@ -1,0 +1,67 @@
+{
+  "version": "1.0.0",
+  "owner": "ClientSphere maintainers",
+  "note": "Documentation of bounded application tools, not an MCP server or arbitrary model execution interface.",
+  "tools": [
+    {
+      "name": "retrieve_crm_evidence",
+      "mode": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "additionalProperties": false
+      },
+      "scope": "authenticated authorized CRM and approved knowledge",
+      "timeout": "Python hosted model bounded to 7.5s; mock local"
+    },
+    {
+      "name": "propose_followup",
+      "mode": "proposal",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "leadId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{8,80}$"
+          }
+        },
+        "required": [
+          "leadId",
+          "requestKey"
+        ],
+        "additionalProperties": false
+      },
+      "scope": "sales roles; lead access required"
+    },
+    {
+      "name": "decide_followup",
+      "mode": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "approve": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "approve"
+        ],
+        "additionalProperties": false
+      },
+      "scope": "requester, current lead authorization and explicit approval; persisted run and idempotency checks"
+    }
+  ]
+}
