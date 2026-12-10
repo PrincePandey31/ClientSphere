@@ -25,3 +25,8 @@ def health():
 from app.lead_processing import router as lead_router
 
 app.include_router(lead_router)
+
+
+from app.sales_analytics import router as analytics_router
+
+app.include_router(analytics_router)

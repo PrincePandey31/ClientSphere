@@ -1,3 +1,4 @@
+import { analyticsRoutes } from "./modules/analytics/routes.js";
 import { importRoutes } from "./modules/imports/routes.js";
 import { workflowRoutes } from "./modules/workflow/routes.js";
 import { crmRoutes } from "./modules/crm/routes.js";
@@ -50,6 +51,7 @@ export function createApp(readiness = getReadiness) {
   });
 
   app.use("/api/v1/auth", authRoutes);
+  app.use("/api/v1/crm", analyticsRoutes);
   app.use("/api/v1/crm", importRoutes);
   app.use("/api/v1/crm", workflowRoutes);
   app.use("/api/v1/crm", crmRoutes);

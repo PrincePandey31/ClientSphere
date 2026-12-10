@@ -22,7 +22,8 @@
     "test:crm": "tsx --test tests/integration/crm.test.ts",
     "db:seed:crm": "tsx prisma/seed-crm.ts",
     "test:workflow": "tsx --test tests/integration/workflow.test.ts",
-    "test:imports": "tsx --test tests/integration/imports.test.ts"
+    "test:imports": "tsx --test tests/integration/imports.test.ts",
+    "test:analytics": "tsx --test tests/integration/analytics.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
