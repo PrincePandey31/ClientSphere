@@ -18,7 +18,9 @@
     "test:infra": "tsx --test tests/integration/infrastructure.test.ts",
     "test:relational": "tsx --test tests/integration/relational.test.ts",
     "test:security": "tsx --test tests/integration/security.test.ts",
-    "db:seed:auth": "tsx prisma/seed-auth.ts"
+    "db:seed:auth": "tsx prisma/seed-auth.ts",
+    "test:crm": "tsx --test tests/integration/crm.test.ts",
+    "db:seed:crm": "tsx prisma/seed-crm.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

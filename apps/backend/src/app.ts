@@ -1,3 +1,4 @@
+import { crmRoutes } from "./modules/crm/routes.js";
 import { authRoutes, securedRoutes } from "./modules/auth/routes.js";
 import express from "express";
 import cors from "cors";
@@ -47,6 +48,7 @@ export function createApp(readiness = getReadiness) {
   });
 
   app.use("/api/v1/auth", authRoutes);
+  app.use("/api/v1/crm", crmRoutes);
   app.use("/api/v1/crm", securedRoutes);
 
   app.use((_req, res) => {
