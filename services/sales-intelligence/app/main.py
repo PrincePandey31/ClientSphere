@@ -20,3 +20,8 @@ def health():
         "status": "healthy",
         "service": "sales-intelligence"
     }
+
+
+from app.lead_processing import router as lead_router
+
+app.include_router(lead_router)

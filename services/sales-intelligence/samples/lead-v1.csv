@@ -1,0 +1,6 @@
+name,email,phone,source
+Amit Sharma,amit.lead@example.test,+91 0000000001,Website
+Neha Verma,neha.lead@example.test,+91 0000000002,Referral
+Ravi Singh,ravi.lead@example.test,,Conference
+Duplicate,AMIT.LEAD@example.test,,Website
+Invalid record,not-an-email,,Website
