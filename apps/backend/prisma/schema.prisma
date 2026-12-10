@@ -73,6 +73,7 @@ enum KnowledgeScope {
 }
 
 model Organization {
+  automationRules AutomationRule[]
   id String @id @default(uuid()) @db.Uuid
   name String @db.VarChar(150)
   slug String @unique @db.VarChar(100)
@@ -102,6 +103,7 @@ model Organization {
 }
 
 model User {
+  automationRules AutomationRule[]
   authSessions AuthSession[]
   id String @id @default(uuid()) @db.Uuid
   organizationId String @db.Uuid
@@ -435,6 +437,7 @@ model CustomFieldValue {
 }
 
 model AuditLog {
+  automationExecutions AutomationExecution[]
   id String @id @default(uuid()) @db.Uuid
   organizationId String @db.Uuid
   actorId String? @db.Uuid
@@ -514,4 +517,57 @@ model RefreshCredential {
   usedAt DateTime?
   session AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   @@index([sessionId])
+}
+
+enum AutomationTrigger {
+  LEAD_CREATED
+  LEAD_IMPORTED
+  OPPORTUNITY_CREATED
+  OPPORTUNITY_STAGE_OPEN
+}
+
+enum AutomationStatus {
+  PENDING
+  SUCCEEDED
+  SKIPPED
+  FAILED
+}
+
+model AutomationRule {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  createdById String @db.Uuid
+  name String @db.VarChar(120)
+  trigger AutomationTrigger
+  minValue Int
+  taskTitle String @db.VarChar(200)
+  delaySeconds Int
+  enabled Boolean @default(true)
+  enabledSince DateTime @default(now())
+  createdAt DateTime @default(now())
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  creator User @relation(fields: [organizationId, createdById], references: [organizationId, id], onDelete: Restrict)
+  executions AutomationExecution[]
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+  @@index([enabled, id])
+}
+
+model AutomationExecution {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  ruleId String @db.Uuid
+  eventId String @db.Uuid
+  status AutomationStatus @default(PENDING)
+  attempts Int @default(0)
+  availableAt DateTime
+  taskId String? @db.Uuid
+  reason String? @db.VarChar(100)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  rule AutomationRule @relation(fields: [organizationId, ruleId], references: [organizationId, id], onDelete: Restrict)
+  event AuditLog @relation(fields: [organizationId, eventId], references: [organizationId, id], onDelete: Restrict)
+  @@unique([ruleId, eventId])
+  @@index([status, availableAt])
+  @@index([organizationId, createdAt])
 }
