@@ -102,6 +102,7 @@ model Organization {
 }
 
 model User {
+  authSessions AuthSession[]
   id String @id @default(uuid()) @db.Uuid
   organizationId String @db.Uuid
   email String @db.VarChar(254)
@@ -490,4 +491,27 @@ model KnowledgeChunk {
   
   @@unique([organizationId, documentId, position])
   @@unique([organizationId, id])
+}
+
+model AuthSession {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  userId String @db.Uuid
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+  user User @relation(fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  tokens RefreshCredential[]
+  @@index([organizationId, userId])
+  @@index([expiresAt])
+}
+
+model RefreshCredential {
+  id String @id @default(uuid()) @db.Uuid
+  sessionId String @db.Uuid
+  tokenHash String @unique @db.Char(64)
+  createdAt DateTime @default(now())
+  usedAt DateTime?
+  session AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  @@index([sessionId])
 }

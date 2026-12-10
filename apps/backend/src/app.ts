@@ -1,3 +1,4 @@
+import { authRoutes, securedRoutes } from "./modules/auth/routes.js";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -44,6 +45,9 @@ export function createApp(readiness = getReadiness) {
       result.status === "ready" ? 200 : 503
     ).json(result);
   });
+
+  app.use("/api/v1/auth", authRoutes);
+  app.use("/api/v1/crm", securedRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({
