@@ -27,7 +27,8 @@
     "dev:worker": "tsx src/modules/automation/worker.ts",
     "start:worker": "node dist/modules/automation/worker.js",
     "test:automation": "tsx --test tests/integration/automation.test.ts",
-    "test:extensions": "tsx --test tests/integration/extensions.test.ts"
+    "test:extensions": "tsx --test tests/integration/extensions.test.ts",
+    "test:capstone": "tsx --test tests/integration/capstone.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

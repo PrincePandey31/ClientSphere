@@ -1,0 +1,43 @@
+{
+  "version": "crm-eval-v1",
+  "cases": [
+    {
+      "id": "grounded-lead",
+      "question": "Enterprise status",
+      "sources": [
+        {
+          "id": "lead:1",
+          "label": "Enterprise",
+          "text": "Enterprise lead status QUALIFIED score 80"
+        }
+      ]
+    },
+    {
+      "id": "conflicting-evidence",
+      "question": "Compare two deals",
+      "sources": [
+        {
+          "id": "deal:1",
+          "label": "Alpha",
+          "text": "Alpha stage New"
+        },
+        {
+          "id": "deal:2",
+          "label": "Beta",
+          "text": "Beta stage Won"
+        }
+      ]
+    },
+    {
+      "id": "approved-note",
+      "question": "Onboarding",
+      "sources": [
+        {
+          "id": "document:1",
+          "label": "Onboarding",
+          "text": "Schedule a follow-up within two business days."
+        }
+      ]
+    }
+  ]
+}
