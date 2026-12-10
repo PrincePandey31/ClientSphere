@@ -73,6 +73,9 @@ enum KnowledgeScope {
 }
 
 model Organization {
+  integrationSetting IntegrationSetting?
+  integrationEvents IntegrationEvent[]
+  agentRuns AgentRun[]
   automationRules AutomationRule[]
   id String @id @default(uuid()) @db.Uuid
   name String @db.VarChar(150)
@@ -103,6 +106,8 @@ model Organization {
 }
 
 model User {
+  integrationSettings IntegrationSetting[]
+  agentRuns AgentRun[]
   automationRules AutomationRule[]
   authSessions AuthSession[]
   id String @id @default(uuid()) @db.Uuid
@@ -570,4 +575,46 @@ model AutomationExecution {
   @@unique([ruleId, eventId])
   @@index([status, availableAt])
   @@index([organizationId, createdAt])
+}
+
+model IntegrationSetting {
+  organizationId String @id @db.Uuid
+  ownerId String @db.Uuid
+  enabled Boolean @default(false)
+  updatedAt DateTime @updatedAt
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  owner User @relation(fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Restrict)
+}
+
+model IntegrationEvent {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  eventKey String @db.VarChar(150)
+  kind String @db.VarChar(40)
+  fingerprint String @db.VarChar(64)
+  consent Boolean
+  status String @db.VarChar(30)
+  resultId String? @db.Uuid
+  createdAt DateTime @default(now())
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  @@unique([organizationId, eventKey])
+  @@index([organizationId, createdAt])
+}
+
+model AgentRun {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  requesterId String @db.Uuid
+  requestKey String @db.VarChar(80)
+  leadId String @db.Uuid
+  leadVersion Int
+  taskTitle String @db.VarChar(200)
+  status String @db.VarChar(30) @default("AWAITING_APPROVAL")
+  approvedAt DateTime?
+  taskId String? @db.Uuid
+  createdAt DateTime @default(now())
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  requester User @relation(fields: [organizationId, requesterId], references: [organizationId, id], onDelete: Restrict)
+  @@unique([organizationId, requesterId, requestKey])
+  @@index([organizationId, requesterId, createdAt])
 }

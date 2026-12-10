@@ -1,0 +1,12 @@
+import {readFileSync} from 'node:fs';
+import {createHmac,randomUUID} from 'node:crypto';
+const [org,kind='lead',leadId]=process.argv.slice(2);
+if(!/^[0-9a-f-]{36}$/i.test(org||'')||!['lead','telephony'].includes(kind)||(kind==='telephony'&&!leadId))throw Error('Usage: node scripts/phase11/webhook-demo.mjs ORGANIZATION_UUID [lead|telephony] [LEAD_UUID]');
+const master=readFileSync('apps/backend/.env','utf8').match(/^CRM_WEBHOOK_SECRET=(.+)$/m)?.[1].trim();
+if(!master||master.length<32)throw Error('Missing local webhook secret');
+const secret=createHmac('sha256',master).update('clientsphere:'+org).digest('hex');
+const timestamp=Date.now(),eventId=randomUUID();
+const payload=JSON.stringify(kind==='lead'?{name:'Webhook demo lead',email:`hook-${eventId.slice(0,8)}@example.test`,consent:true}:{leadId,subject:'Synthetic call completed',consent:true});
+const signature=createHmac('sha256',secret).update(JSON.stringify([org,kind,timestamp,eventId,payload])).digest('hex');
+const response=await fetch(`http://127.0.0.1:5010/api/v1/crm/hooks/${org}/${kind}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({timestamp,eventId,payload,signature}),signal:AbortSignal.timeout(10000)});
+console.log(response.status,await response.text());if(!response.ok)process.exitCode=1;
