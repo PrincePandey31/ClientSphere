@@ -9,13 +9,485 @@ datasource db {
   provider = "postgresql"
 }
 
+enum UserRole {
+  CRM_ADMIN
+  SALES_MANAGER
+  SALES_REP
+  MARKETING
+  SUPPORT
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  CONVERTED
+  LOST
+}
+
+enum StageKind {
+  OPEN
+  WON
+  LOST
+}
+
+enum OpportunityRole {
+  COLLABORATOR
+  VIEWER
+}
+
+enum ActivityKind {
+  CALL
+  EMAIL
+  MEETING
+  NOTE
+  FOLLOW_UP
+}
+
+enum TaskStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum EntityKind {
+  LEAD
+  CONTACT
+  COMPANY
+  OPPORTUNITY
+}
+
+enum FieldType {
+  TEXT
+  NUMBER
+  BOOLEAN
+  DATE
+  JSON
+}
+
+enum KnowledgeScope {
+  ORGANIZATION
+  TEAM
+  ROLE
+}
+
 model Organization {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String   @db.VarChar(150)
-  slug      String   @unique @db.VarChar(100)
-  isActive  Boolean  @default(true)
+  id String @id @default(uuid()) @db.Uuid
+  name String @db.VarChar(150)
+  slug String @unique @db.VarChar(100)
+  isActive Boolean @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
+  userRecords User[] @relation("User_organization")
+  teamRecords Team[] @relation("Team_organization")
+  teamMemberRecords TeamMember[] @relation("TeamMember_organization")
+  leadRecords Lead[] @relation("Lead_organization")
+  contactRecords Contact[] @relation("Contact_organization")
+  companyRecords Company[] @relation("Company_organization")
+  contactCompanyRecords ContactCompany[] @relation("ContactCompany_organization")
+  pipelineRecords Pipeline[] @relation("Pipeline_organization")
+  pipelineStageRecords PipelineStage[] @relation("PipelineStage_organization")
+  opportunityRecords Opportunity[] @relation("Opportunity_organization")
+  opportunityMemberRecords OpportunityMember[] @relation("OpportunityMember_organization")
+  activityRecords Activity[] @relation("Activity_organization")
+  taskRecords Task[] @relation("Task_organization")
+  customFieldDefinitionRecords CustomFieldDefinition[] @relation("CustomFieldDefinition_organization")
+  customFieldValueRecords CustomFieldValue[] @relation("CustomFieldValue_organization")
+  auditLogRecords AuditLog[] @relation("AuditLog_organization")
+  knowledgeDocumentRecords KnowledgeDocument[] @relation("KnowledgeDocument_organization")
+  knowledgeChunkRecords KnowledgeChunk[] @relation("KnowledgeChunk_organization")
+  
   @@map("organizations")
+}
+
+model User {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  email String @db.VarChar(254)
+  emailNormalized String @db.VarChar(254)
+  name String @db.VarChar(150)
+  role UserRole
+  passwordHash String?
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  organization Organization @relation("User_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  teamMemberships TeamMember[] @relation("TeamMember_user")
+  ownedLeads Lead[] @relation("Lead_owner")
+  ownedContacts Contact[] @relation("Contact_owner")
+  ownedCompanies Company[] @relation("Company_owner")
+  ownedOpportunities Opportunity[] @relation("Opportunity_owner")
+  opportunityMemberships OpportunityMember[] @relation("OpportunityMember_user")
+  activities Activity[] @relation("Activity_actor")
+  assignedTasks Task[] @relation("Task_assignee")
+  createdTasks Task[] @relation("Task_createdBy")
+  auditLogs AuditLog[] @relation("AuditLog_actor")
+  
+  @@unique([organizationId, emailNormalized])
+  @@index([organizationId, role])
+  @@unique([organizationId, id])
+}
+
+model Team {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  name String @db.VarChar(120)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  organization Organization @relation("Team_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  members TeamMember[] @relation("TeamMember_team")
+  leads Lead[] @relation("Lead_team")
+  contacts Contact[] @relation("Contact_team")
+  companies Company[] @relation("Company_team")
+  opportunities Opportunity[] @relation("Opportunity_team")
+  knowledgeDocuments KnowledgeDocument[] @relation("KnowledgeDocument_team")
+  
+  @@unique([organizationId, name])
+  @@unique([organizationId, id])
+}
+
+model TeamMember {
+  organizationId String @db.Uuid
+  teamId String @db.Uuid
+  userId String @db.Uuid
+  createdAt DateTime @default(now())
+  organization Organization @relation("TeamMember_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  team Team @relation("TeamMember_team", fields: [organizationId, teamId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  user User @relation("TeamMember_user", fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  
+  @@id([organizationId, teamId, userId])
+  @@index([organizationId, userId])
+}
+
+model Lead {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  name String @db.VarChar(150)
+  email String? @db.VarChar(254)
+  emailNormalized String? @db.VarChar(254)
+  phone String? @db.VarChar(40)
+  source String? @db.VarChar(80)
+  status LeadStatus @default(NEW)
+  score Int @default(0)
+  ownerId String @db.Uuid
+  teamId String? @db.Uuid
+  version Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  organization Organization @relation("Lead_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  owner User @relation("Lead_owner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  team Team? @relation("Lead_team", fields: [organizationId, teamId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  activities Activity[] @relation("Activity_lead")
+  tasks Task[] @relation("Task_lead")
+  customFields CustomFieldValue[] @relation("CustomFieldValue_lead")
+  
+  @@unique([organizationId, emailNormalized])
+  @@index([organizationId, ownerId])
+  @@index([organizationId, teamId])
+  @@index([organizationId, status])
+  @@unique([organizationId, id])
+}
+
+model Contact {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  name String @db.VarChar(150)
+  email String? @db.VarChar(254)
+  emailNormalized String? @db.VarChar(254)
+  phone String? @db.VarChar(40)
+  jobTitle String? @db.VarChar(100)
+  ownerId String @db.Uuid
+  teamId String? @db.Uuid
+  version Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  organization Organization @relation("Contact_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  owner User @relation("Contact_owner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  team Team? @relation("Contact_team", fields: [organizationId, teamId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  companies ContactCompany[] @relation("ContactCompany_contact")
+  opportunities Opportunity[] @relation("Opportunity_contact")
+  activities Activity[] @relation("Activity_contact")
+  tasks Task[] @relation("Task_contact")
+  customFields CustomFieldValue[] @relation("CustomFieldValue_contact")
+  
+  @@unique([organizationId, emailNormalized])
+  @@index([organizationId, ownerId])
+  @@index([organizationId, teamId])
+  @@unique([organizationId, id])
+}
+
+model Company {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  name String @db.VarChar(150)
+  domain String? @db.VarChar(253)
+  domainNormalized String? @db.VarChar(253)
+  industry String? @db.VarChar(100)
+  ownerId String @db.Uuid
+  teamId String? @db.Uuid
+  version Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  organization Organization @relation("Company_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  owner User @relation("Company_owner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  team Team? @relation("Company_team", fields: [organizationId, teamId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  contacts ContactCompany[] @relation("ContactCompany_company")
+  opportunities Opportunity[] @relation("Opportunity_company")
+  activities Activity[] @relation("Activity_company")
+  tasks Task[] @relation("Task_company")
+  customFields CustomFieldValue[] @relation("CustomFieldValue_company")
+  
+  @@unique([organizationId, domainNormalized])
+  @@index([organizationId, ownerId])
+  @@index([organizationId, teamId])
+  @@unique([organizationId, id])
+}
+
+model ContactCompany {
+  organizationId String @db.Uuid
+  contactId String @db.Uuid
+  companyId String @db.Uuid
+  relationship String? @db.VarChar(100)
+  createdAt DateTime @default(now())
+  organization Organization @relation("ContactCompany_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  contact Contact @relation("ContactCompany_contact", fields: [organizationId, contactId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  company Company @relation("ContactCompany_company", fields: [organizationId, companyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  
+  @@id([organizationId, contactId, companyId])
+  @@index([organizationId, companyId])
+}
+
+model Pipeline {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  name String @db.VarChar(120)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  organization Organization @relation("Pipeline_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  stages PipelineStage[] @relation("PipelineStage_pipeline")
+  opportunities Opportunity[] @relation("Opportunity_pipeline")
+  
+  @@unique([organizationId, name])
+  @@unique([organizationId, id])
+}
+
+model PipelineStage {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  pipelineId String @db.Uuid
+  name String @db.VarChar(120)
+  position Int
+  probability Int @default(0)
+  kind StageKind @default(OPEN)
+  organization Organization @relation("PipelineStage_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  pipeline Pipeline @relation("PipelineStage_pipeline", fields: [organizationId, pipelineId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  opportunities Opportunity[] @relation("Opportunity_stage")
+  
+  @@unique([organizationId, pipelineId, id])
+  @@unique([organizationId, pipelineId, position])
+  @@unique([organizationId, pipelineId, name])
+  @@unique([organizationId, id])
+}
+
+model Opportunity {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  title String @db.VarChar(150)
+  ownerId String @db.Uuid
+  teamId String? @db.Uuid
+  pipelineId String @db.Uuid
+  stageId String @db.Uuid
+  companyId String? @db.Uuid
+  contactId String? @db.Uuid
+  amount Decimal @default(0) @db.Decimal(16, 2)
+  currency String @default("INR") @db.Char(3)
+  expectedCloseAt DateTime?
+  version Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  organization Organization @relation("Opportunity_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  owner User @relation("Opportunity_owner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  team Team? @relation("Opportunity_team", fields: [organizationId, teamId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  pipeline Pipeline @relation("Opportunity_pipeline", fields: [organizationId, pipelineId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  company Company? @relation("Opportunity_company", fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  contact Contact? @relation("Opportunity_contact", fields: [organizationId, contactId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  stage PipelineStage @relation("Opportunity_stage", fields: [organizationId, pipelineId, stageId], references: [organizationId, pipelineId, id], onDelete: Restrict, onUpdate: Restrict)
+  members OpportunityMember[] @relation("OpportunityMember_opportunity")
+  activities Activity[] @relation("Activity_opportunity")
+  tasks Task[] @relation("Task_opportunity")
+  customFields CustomFieldValue[] @relation("CustomFieldValue_opportunity")
+  
+  @@index([organizationId, pipelineId, stageId])
+  @@index([organizationId, ownerId])
+  @@index([organizationId, teamId])
+  @@index([organizationId, expectedCloseAt])
+  @@unique([organizationId, id])
+}
+
+model OpportunityMember {
+  organizationId String @db.Uuid
+  opportunityId String @db.Uuid
+  userId String @db.Uuid
+  role OpportunityRole @default(COLLABORATOR)
+  createdAt DateTime @default(now())
+  organization Organization @relation("OpportunityMember_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  opportunity Opportunity @relation("OpportunityMember_opportunity", fields: [organizationId, opportunityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  user User @relation("OpportunityMember_user", fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  
+  @@id([organizationId, opportunityId, userId])
+  @@index([organizationId, userId])
+}
+
+model Activity {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  actorId String @db.Uuid
+  kind ActivityKind
+  subject String @db.VarChar(200)
+  body String?
+  leadId String? @db.Uuid
+  contactId String? @db.Uuid
+  companyId String? @db.Uuid
+  opportunityId String? @db.Uuid
+  occurredAt DateTime @default(now())
+  organization Organization @relation("Activity_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor User @relation("Activity_actor", fields: [organizationId, actorId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  lead Lead? @relation("Activity_lead", fields: [organizationId, leadId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  contact Contact? @relation("Activity_contact", fields: [organizationId, contactId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  company Company? @relation("Activity_company", fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  opportunity Opportunity? @relation("Activity_opportunity", fields: [organizationId, opportunityId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  
+  @@index([organizationId, occurredAt])
+  @@index([organizationId, leadId, occurredAt])
+  @@index([organizationId, contactId, occurredAt])
+  @@index([organizationId, companyId, occurredAt])
+  @@index([organizationId, opportunityId, occurredAt])
+  @@unique([organizationId, id])
+}
+
+model Task {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  assigneeId String @db.Uuid
+  createdById String @db.Uuid
+  title String @db.VarChar(200)
+  status TaskStatus @default(OPEN)
+  dueAt DateTime?
+  leadId String? @db.Uuid
+  contactId String? @db.Uuid
+  companyId String? @db.Uuid
+  opportunityId String? @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  organization Organization @relation("Task_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assignee User @relation("Task_assignee", fields: [organizationId, assigneeId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy User @relation("Task_createdBy", fields: [organizationId, createdById], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  lead Lead? @relation("Task_lead", fields: [organizationId, leadId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  contact Contact? @relation("Task_contact", fields: [organizationId, contactId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  company Company? @relation("Task_company", fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  opportunity Opportunity? @relation("Task_opportunity", fields: [organizationId, opportunityId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  
+  @@index([organizationId, assigneeId, status, dueAt])
+  @@unique([organizationId, id])
+}
+
+model CustomFieldDefinition {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  entityKind EntityKind
+  key String @db.VarChar(80)
+  label String @db.VarChar(150)
+  valueType FieldType
+  createdAt DateTime @default(now())
+  organization Organization @relation("CustomFieldDefinition_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  values CustomFieldValue[] @relation("CustomFieldValue_definition")
+  
+  @@unique([organizationId, entityKind, key])
+  @@unique([organizationId, id, entityKind])
+  @@unique([organizationId, id])
+}
+
+model CustomFieldValue {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  definitionId String @db.Uuid
+  entityKind EntityKind
+  leadId String? @db.Uuid
+  contactId String? @db.Uuid
+  companyId String? @db.Uuid
+  opportunityId String? @db.Uuid
+  value Json
+  updatedAt DateTime @updatedAt
+  organization Organization @relation("CustomFieldValue_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  definition CustomFieldDefinition @relation("CustomFieldValue_definition", fields: [organizationId, definitionId, entityKind], references: [organizationId, id, entityKind], onDelete: Cascade, onUpdate: Restrict)
+  lead Lead? @relation("CustomFieldValue_lead", fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  contact Contact? @relation("CustomFieldValue_contact", fields: [organizationId, contactId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  company Company? @relation("CustomFieldValue_company", fields: [organizationId, companyId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  opportunity Opportunity? @relation("CustomFieldValue_opportunity", fields: [organizationId, opportunityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  
+  @@unique([organizationId, definitionId, leadId])
+  @@unique([organizationId, definitionId, contactId])
+  @@unique([organizationId, definitionId, companyId])
+  @@unique([organizationId, definitionId, opportunityId])
+  @@unique([organizationId, id])
+}
+
+model AuditLog {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  actorId String? @db.Uuid
+  action String @db.VarChar(100)
+  entityType String @db.VarChar(80)
+  entityId String @db.Uuid
+  requestId String? @db.VarChar(100)
+  metadata Json?
+  createdAt DateTime @default(now())
+  organization Organization @relation("AuditLog_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor User? @relation("AuditLog_actor", fields: [organizationId, actorId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  
+  @@index([organizationId, entityType, entityId, createdAt])
+  @@index([organizationId, createdAt])
+  @@unique([organizationId, id])
+}
+
+model KnowledgeDocument {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  sourceType String @db.VarChar(80)
+  sourceId String @db.VarChar(150)
+  sourceVersion Int @default(1)
+  title String @db.VarChar(200)
+  contentHash String @db.VarChar(64)
+  accessScope KnowledgeScope @default(ORGANIZATION)
+  allowedRoles UserRole[] @default([])
+  teamId String? @db.Uuid
+  revokedAt DateTime?
+  retentionUntil DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  organization Organization @relation("KnowledgeDocument_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  team Team? @relation("KnowledgeDocument_team", fields: [organizationId, teamId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  chunks KnowledgeChunk[] @relation("KnowledgeChunk_document")
+  
+  @@unique([organizationId, sourceType, sourceId, sourceVersion])
+  @@index([organizationId, revokedAt, retentionUntil])
+  @@unique([organizationId, id])
+}
+
+model KnowledgeChunk {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  documentId String @db.Uuid
+  position Int
+  content String
+  embeddingModel String? @db.VarChar(120)
+  embeddingVersion String? @db.VarChar(80)
+  embedding Unsupported("vector(384)")?
+  createdAt DateTime @default(now())
+  organization Organization @relation("KnowledgeChunk_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  document KnowledgeDocument @relation("KnowledgeChunk_document", fields: [organizationId, documentId], references: [organizationId, id], onDelete: Cascade, onUpdate: Restrict)
+  
+  @@unique([organizationId, documentId, position])
+  @@unique([organizationId, id])
 }
