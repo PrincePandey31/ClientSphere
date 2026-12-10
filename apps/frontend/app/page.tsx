@@ -1,31 +1,11 @@
-export default function Home() {
-  return (
-    <main>
-      <section className="hero">
-        <span className="tag">CLIENTSPHERE</span>
-        <h1>Build stronger customer relationships.</h1>
-        <p>
-          Manage leads, customers, sales opportunities and
-          intelligent business workflows in one workspace.
-        </p>
-        <span className="status">Development environment</span>
-      </section>
-
-      <section className="modules">
-        {[
-          "Lead Management",
-          "Customer Relationships",
-          "Sales Pipeline",
-          "Workflow Automation",
-          "Sales Intelligence",
-          "AI Sales Assistant"
-        ].map((module) => (
-          <article key={module}>
-            <h2>{module}</h2>
-            <p>Planned module</p>
-          </article>
-        ))}
-      </section>
-    </main>
-  );
-}
+'use client';
+import {useState,useRef} from 'react';
+import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
+import {z} from 'zod';
+import {createClient,signIn,type Client} from '../lib/api';
+import type {Session} from '../lib/contracts';
+import Workspace from '../components/workspace';
+const credentials=z.object({organization:z.string().trim().min(1).max(100),email:z.string().trim().email(),password:z.string().min(1).max(128)});
+export default function Home(){const [queryClient]=useState(()=>new QueryClient({defaultOptions:{queries:{retry:false,staleTime:10000}}}));const [session,setSession]=useState<Session|null>(null);const client=useRef<Client|null>(null);const [error,setError]=useState('');const [busy,setBusy]=useState(false);
+async function login(e:React.FormEvent<HTMLFormElement>){e.preventDefault();setError('');setBusy(true);try{const f=new FormData(e.currentTarget);const data=credentials.parse(Object.fromEntries(f));const s=await signIn(data.organization,data.email,data.password);queryClient.clear();client.current=createClient(s,()=>{queryClient.clear();setSession(null);client.current=null;});setSession(s);}catch(e){setError(e instanceof z.ZodError?'Enter a valid organization, email and password.':e instanceof Error?e.message:'Login failed');}finally{setBusy(false);}}
+return <QueryClientProvider client={queryClient}>{session&&client.current?<Workspace user={session.user} api={client.current}/>:<main className="login"><section className="login-art"><div className="brand"><span className="logo">C</span> ClientSphere</div><div><div className="eyebrow">CUSTOMER RELATIONSHIPS, SIMPLIFIED</div><h1>Good relationships.<br/>Great business.</h1><p>One workspace for leads, deals, conversations and the next move.</p></div><span className="muted">ClientSphere · CRM workspace</span></section><section className="login-form"><form onSubmit={login}><div className="eyebrow">YOUR WORKSPACE</div><h2>Welcome back</h2><p className="muted">Sign in to your organization.</p><label>Organization<input name="organization" defaultValue="clientsphere-demo" required/></label><label>Email<input name="email" type="email" placeholder="admin@clientsphere.example" required autoComplete="username"/></label><label>Password<input name="password" type="password" required autoComplete="current-password"/></label>{error&&<p role="alert" className="error">{error}</p>}<button className="primary" disabled={busy}>{busy?'Signing in…':'Sign in'}</button><p className="muted small">Use your seeded demo account. Refreshing the page requires signing in again.</p></form></section></main>}</QueryClientProvider>;}
